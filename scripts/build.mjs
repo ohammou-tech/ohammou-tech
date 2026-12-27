@@ -23,8 +23,11 @@ const STACK = [
   ['tooling', [['Docker', '#0db7ed'], ['Nginx', '#009639'], ['Git', '#f05033'], ['Postman', '#ff6c37']]],
 ];
 
-const THEME = { bg: '#0d1117', line: '#30363d', text: '#e6edf3', muted: '#8b949e', chip: '#161b22', leet: '#ffb454', flash: '#fff3dc',
-  levels: ['#1b222c', '#0e4429', '#006d32', '#26a641', '#39d353'] };
+// Transparent, so the panels take the color of whichever dark GitHub theme the visitor uses.
+const THEME = { bg: 'none', line: 'rgba(145,152,161,.32)', text: '#e6edf3', muted: '#9aa2ac', chip: 'rgba(145,152,161,.1)', leet: '#ffb454', flash: '#fff3dc',
+  levels: ['rgba(145,152,161,.16)', '#0e5a2c', '#0a7a38', '#26a641', '#39d353'] };
+// The same dark panels with a filled background, for visitors on a white GitHub page.
+const SOLID = { ...THEME, bg: '#0d1117' };
 
 // 1337, seven rows tall: exactly the height of a contribution graph.
 const LEET = [
@@ -73,20 +76,26 @@ function header(t, d) {
     if (c === '#') body += `<rect class="px" x="${(gx + x * P).toFixed(1)}" y="${(gy + r * P).toFixed(1)}" width="7.8" height="7.8" rx="1.6" style="animation-delay:${(1.2 + (x + r) * 0.05).toFixed(2)}s"/>`;
   }));
   const ty = TOP + lines.length * LH + 24, slot = 4.5, total = slot * PHRASES.length;
-  body += `\n${put('>', 0, ty, 'a')}<clipPath id="p"><rect x="2" y="${ty - 24}" width="${W - 4}" height="36"/></clipPath><g clip-path="url(#p)">`;
+  body += `\n${put('>', 0, ty, 'a')}`;
   PHRASES.forEach((p, i) => {
     const n = p.length, delay = (1 + i * slot).toFixed(1);
-    body += `<g class="ph${i ? '' : ' first'}" style="animation-delay:${delay}s">${put(p, 2, ty)}`
-      + `<g transform="translate(${2 * CW + X} 0)"><g style="transform:translateX(${n * CW}px);animation:t${i} ${total}s linear ${delay}s infinite both"><rect y="${ty - 20}" width="${n * CW + 14}" height="28" fill="${t.bg}"/><rect class="cur" y="${ty - 17}" width="10" height="22"/></g></g></g>\n`;
+    const w = n * CW, run = (k) => `animation:${k}${i} ${total}s linear ${delay}s infinite both`;
+    // The window slides right while the text slides left by the same amount, so letters appear in place.
+    body += `<g class="ph${i ? '' : ' first'}" style="animation-delay:${delay}s"><clipPath id="p${i}"><rect x="${at(2)}" y="${ty - 24}" width="${w}" height="36"/></clipPath>`
+      + `<g style="${run('w')}"><g clip-path="url(#p${i})"><g style="${run('t')}">${put(p, 2, ty)}</g></g></g>`
+      + `<g transform="translate(${2 * CW + X} 0)"><g style="transform:translateX(${w}px);${run('c')}"><rect class="cur" y="${ty - 17}" width="10" height="22"/></g></g></g>\n`;
   });
-  body += '</g>';
   const pc = (s) => ((s / total) * 100).toFixed(2) + '%';
   const css = `text{font-size:19.5px}.b{font-weight:700}.a,.px,.cur{fill:${t.leet}}
 .ln{animation:in .35s ease-out both}@keyframes in{from{opacity:0;transform:translateX(-14px)}}
 .px{animation:px 6s ease-in-out infinite}@keyframes px{0%,14%,100%{fill:${t.leet}}7%{fill:${t.flash}}}
 .cur{animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
 .ph{opacity:0;animation:ph ${total}s steps(1) infinite}@keyframes ph{0%{opacity:1}${pc(slot)},100%{opacity:0}}
-${PHRASES.map((p, i) => `@keyframes t${i}{0%{transform:translateX(0);animation-timing-function:steps(${p.length})}${pc(1.5)},${pc(3.7)}{transform:translateX(${p.length * CW}px);animation-timing-function:steps(${p.length})}${pc(4.4)},100%{transform:translateX(0)}}`).join('')}
+${PHRASES.map((p, i) => {
+    const w = p.length * CW, st = `animation-timing-function:steps(${p.length})`;
+    const key = (k, off, on) => `@keyframes ${k}${i}{0%{transform:translateX(${off}px);${st}}${pc(1.5)},${pc(3.7)}{transform:translateX(${on}px);${st}}${pc(4.4)},100%{transform:translateX(${off}px)}}`;
+    return key('w', -w, 0) + key('t', w, 0) + key('c', 0, w);
+  }).join('')}
 @media (prefers-reduced-motion:reduce){.first{opacity:1}}`;
   return frame(t, ty + 26, `${NAME}. Software Engineering Student. Ben Guerir and Casablanca, Morocco. 1337. ${PHRASES.join(', ')}.`, css, body);
 }
@@ -111,13 +120,14 @@ function about(t) {
     if (!l) return;
     const rich = esc(l).replace(KEYWORDS, (w) => `<tspan class="k" style="animation-delay:${(intro + k++ * 0.35).toFixed(2)}s">${w}</tspan>`);
     const w = (l.length * CW).toFixed(1);
-    body += `<text x="${X}" y="${y}" textLength="${w}" lengthAdjust="spacingAndGlyphs">${rich}</text>`
-      + `<rect class="cv" x="${X - 2}" y="${y - 21}" width="${(l.length * CW + 6).toFixed(1)}" height="30" fill="${t.bg}" style="animation-delay:${(i * 0.4).toFixed(1)}s"/>`;
+    const at = `style="--w:${w}px;animation-delay:${(i * 0.4).toFixed(1)}s"`;
+    body += `<clipPath id="l${i}"><rect x="${X}" y="${y - 22}" width="${w}" height="32"/></clipPath><g class="win" ${at}><g clip-path="url(#l${i})"><g class="txt" ${at}>`
+      + `<text x="${X}" y="${y}" textLength="${w}" lengthAdjust="spacingAndGlyphs">${rich}</text></g></g></g>`;
   });
   const n = lines.length, step = 100 / n;
   const css = `text{font-size:19.2px}.no{font-size:15px;text-anchor:end}
 .k{fill:${t.leet};font-weight:600;animation:k 6s ease-in-out infinite}@keyframes k{0%,14%,100%{fill:${t.leet}}7%{fill:${t.flash}}}
-.cv{transform:scaleX(0);transform-box:fill-box;transform-origin:right;animation:cv .7s steps(32) both}@keyframes cv{from{transform:scaleX(1)}}
+.win{animation:win .7s steps(32) both}.txt{animation:txt .7s steps(32) both}@keyframes win{from{transform:translateX(calc(-1*var(--w)))}}@keyframes txt{from{transform:translateX(var(--w))}}
 .row{fill:${t.chip};animation:row ${n * 1.6}s steps(1) ${intro.toFixed(1)}s infinite}@keyframes row{${lines.map((_, i) => `${(i * step).toFixed(2)}%{transform:translateY(${i * LH}px)}`).join('')}}`;
   return frame(t, h, ABOUT.join(' '), css, body);
 }
@@ -184,9 +194,14 @@ function stack(t) {
   let body = '';
   STACK.forEach(([label, items], r) => {
     const y = TOP + r * RH + RH / 2;
-    body += `\n<text class="m l" x="24" y="${y + 5}">${label}</text><path d="M${X} ${y}H${END}" stroke="${t.line}" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`;
+    body += `\n<text class="m l" x="24" y="${y + 5}">${label}</text>`;
+    let x = X + 22, gap = X - 2, gaps = '';
+    for (const [n] of items) { gaps += `<rect x="${gap.toFixed(1)}" y="${y - 6}" width="${(x - gap).toFixed(1)}" height="12"/>`; gap = x + n.length * CW + 42; x = gap + 18; }
+    gaps += `<rect x="${gap.toFixed(1)}" y="${y - 6}" width="${(END + 2 - gap).toFixed(1)}" height="12"/>`;
+    body += `<clipPath id="g${r}">${gaps}</clipPath><g clip-path="url(#g${r})"><path d="M${X} ${y}H${END}" stroke="${t.line}" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`;
     for (let k = 0; k < 2; k++) body += `<rect class="msg" x="${X}" y="${y - 3}" width="16" height="6" rx="3" style="animation-delay:${(-r * 1.3 - k * LAP / 2).toFixed(1)}s"/>`;
-    let x = X + 22;
+    body += '</g>';
+    x = X + 22;
     for (const [n, color] of items) {
       const w = n.length * CW + 42;
       const reach = (x - X) / (END - X) * LAP - r * 1.3; // light up when the message arrives
@@ -267,5 +282,8 @@ async function load() {
 const data = process.argv[2] ? JSON.parse(await readFile(process.argv[2], 'utf8')) : await load();
 const out = new URL('../assets/', import.meta.url);
 await mkdir(out, { recursive: true });
-for (const [file, draw] of Object.entries({ header, about, contributions, stack, stats })) await writeFile(new URL(`${file}.svg`, out), draw(THEME, data));
-console.log(`Drew 5 panels: ${data.total} contributions, ${data.languages.length} languages`);
+for (const [file, draw] of Object.entries({ header, about, contributions, stack, stats })) {
+  await writeFile(new URL(`${file}.svg`, out), draw(THEME, data));
+  await writeFile(new URL(`${file}-solid.svg`, out), draw(SOLID, data));
+}
+console.log(`Drew 10 panels: ${data.total} contributions, ${data.languages.length} languages`);
